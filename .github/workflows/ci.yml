@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo clippy --features fetch,vlm-http --all-targets -- -D warnings
+      - run: cargo clippy --features oar --all-targets -- -D warnings
+      - run: cargo test
+      - run: cargo test --features fetch,vlm-http
+      - run: cargo test --features oar
+      - run: RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --features fetch,vlm-http
+
+  msrv:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.92.0
+      - run: cargo test
+      - run: cargo test --features fetch,vlm-http

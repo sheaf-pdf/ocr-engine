@@ -1,0 +1,57 @@
+[package]
+name = "ocr-engine"
+version = "0.1.0-alpha.1"
+edition = "2024"
+rust-version = "1.92"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/sheaf-pdf/ocr-engine"
+documentation = "https://docs.rs/ocr-engine"
+description = "Pluggable OCR engine abstraction, declarative model manifests, dynamic Hugging Face / URI model fetching, and document layout/orientation backends"
+keywords = ["ocr", "onnx", "document", "text-recognition", "huggingface"]
+categories = ["computer-vision", "multimedia::images", "text-processing"]
+include = ["/src", "/README.md", "/CHANGELOG.md", "/LICENSE-APACHE", "/LICENSE-MIT"]
+
+[features]
+default = []
+# Declarative model downloading from Hugging Face Hub (`hf://`) and HTTPS URIs
+# with SHA-256 verification, atomic caching, and license gating.
+fetch = ["dep:ureq"]
+# PaddleOCR (PP-OCRv5/v6), document orientation, and UVDoc page unwarping on
+# ONNX Runtime via `oar-ocr` with dynamic runtime loading (`load-dynamic`).
+oar = ["dep:oar-ocr", "dep:ort"]
+# Tesseract 5 linked through `tesseract-rs` (requires CMake and a C++17 compiler).
+tesseract = ["dep:tesseract-rs"]
+# OpenAI-compatible vision HTTP backend for local (Ollama, llama.cpp, vLLM) or
+# remote VLM-OCR endpoints.
+vlm-http = ["dep:ureq", "dep:base64", "image/png"]
+
+[dependencies]
+base64 = { version = "0.22", optional = true }
+image = { version = "0.25", default-features = false }
+in-progress = "0.1"
+oar-ocr = { version = "0.11", optional = true, default-features = false, features = ["simd"] }
+# Pinned to match `oar-ocr` and enable dynamic shared-library loading so builds
+# do not statically embed AVX2-only ONNX Runtime binaries.
+ort = { version = "=2.0.0-rc.15", optional = true, default-features = false, features = ["load-dynamic"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+tesseract-rs = { version = "0.4", optional = true }
+thiserror = "2"
+ureq = { version = "3", optional = true }
+
+[dev-dependencies]
+tempfile = "3"
+
+[package.metadata.docs.rs]
+features = ["fetch", "vlm-http"]
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+missing_debug_implementations = "warn"
+
+[lints.clippy]
+print_stdout = "warn"
+print_stderr = "warn"
+dbg_macro = "warn"

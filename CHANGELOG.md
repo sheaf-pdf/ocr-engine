@@ -1,0 +1,10 @@
+# Changelog
+
+All notable changes to `ocr-engine` are documented in this file.
+
+## 0.1.0-alpha.1 (unreleased)
+
+- Initial `ocr-engine` API: engine-agnostic `OcrEngine` trait, structured `Page` / `Block` / `Line` / `Word` / `Table` / `Orientation` output types, `PageImage` conversion from RGBA/BGRA/RGB/Gray buffers, and `PxToPt` / `words_from_line` geometry helpers.
+- Declarative `ModelManifest` format (`hf://org/repo[@rev]`, `https://`, and local paths), SHA-256 digest and path-traversal validation, curated permissive-license model presets, and local `ModelStore` caching with atomic writes.
+- Opt-in `fetch` feature for dynamic model downloads from Hugging Face Hub and HTTPS URIs with SHA-256 verification, byte caps, cooperative progress/cancellation (`in-progress`), and explicit license gating (`LicensePolicy::PermissiveOnly` by default).
+- Optional backends behind Cargo features (`default = []`): `oar` (PaddleOCR PP-OCRv5/v6, 4-way document orientation, and UVDoc page unwarping over dynamically loaded ONNX Runtime), `tesseract` (Tesseract 5 + OSD), and `vlm-http` (OpenAI-compatible vision HTTP endpoints).
