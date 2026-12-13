@@ -17,9 +17,11 @@
 //!   byte limits, cooperative progress/cancellation (`in-progress`), and
 //!   permissive-by-default license gating.
 //! - **Feature-gated backends (`default = []`):**
+//!   - `ocrs`: Pure-Rust neural OCR on RTen (`ocrs` + `rten`, no external
+//!     shared library or C/C++ toolchain; loads `.onnx` and `.rten` models).
 //!   - `oar`: PaddleOCR (PP-OCRv5/v6), 4-way document orientation, and UVDoc
 //!     page unwarping on dynamically loaded ONNX Runtime (`oar-ocr` + `ort`).
-//!   - `tesseract`: Tesseract 5 + orientation/script detection (`tesseract-rs`).
+//!   - `tesseract`: Tesseract 5 recognition and OSD (`tesseract-rs`).
 //!   - `vlm-http`: OpenAI-compatible vision HTTP endpoints (Ollama, `llama.cpp`,
 //!     vLLM, or remote services).
 //!

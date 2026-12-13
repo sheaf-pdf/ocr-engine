@@ -269,6 +269,17 @@ fn presets_validate_and_roundtrip_json() {
 
     assert!(reg.by_pipeline(&PipelineKind::PpOcrV5).count() >= 2);
     assert!(reg.by_pipeline(&PipelineKind::Tesseract).count() >= 1);
+
+    // Opt-in ocrs preset carries explicit CC-BY-SA-4.0 metadata and stays out
+    // of the permissive-only default catalog.
+    let ocrs = presets::ocrs_default();
+    ocrs.validate().expect("ocrs_default preset must validate");
+    assert_eq!(ocrs.pipeline, PipelineKind::Ocrs);
+    assert!(!ocrs.license.permissive);
+    assert_eq!(ocrs.license.id, "CC-BY-SA-4.0");
+    assert!(reg.get(&ocrs.id).is_none());
+    let ocrs_json = ocrs.to_json_pretty().unwrap();
+    assert_eq!(ModelManifest::from_json(&ocrs_json).unwrap(), ocrs);
 }
 
 #[test]

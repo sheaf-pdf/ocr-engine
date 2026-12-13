@@ -3,6 +3,9 @@
 #[cfg(feature = "oar")]
 pub mod oar;
 
+#[cfg(feature = "ocrs")]
+pub mod ocrs;
+
 #[cfg(feature = "tesseract")]
 pub mod tesseract;
 

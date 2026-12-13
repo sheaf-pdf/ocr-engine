@@ -666,6 +666,49 @@ pub mod presets {
             ],
         }
     }
+
+    /// `ocrs` default Latin-script detection + recognition ONNX models
+    /// (`CC-BY-SA-4.0`, trained on Google Research's HierText dataset).
+    ///
+    /// Because these weights carry a ShareAlike license (`permissive: false`),
+    /// this manifest is intentionally omitted from [`all`] and requires
+    /// explicit license opt-in when downloaded via the `fetch` feature.
+    #[must_use]
+    pub fn ocrs_default() -> ModelManifest {
+        ModelManifest {
+            id: "ocrs-default".into(),
+            label: "ocrs Default (Latin)".into(),
+            version: "onnx".into(),
+            pipeline: PipelineKind::Ocrs,
+            languages: vec!["en".into(), "latin".into()],
+            source: ModelSource::Https {
+                base_url: "https://ocrs-models.s3-accelerate.amazonaws.com".into(),
+            },
+            license: LicenseInfo::restricted(
+                "CC-BY-SA-4.0",
+                "Trained on HierText (Google Research); requires attribution and ShareAlike when redistributing or adapting weights.",
+                Some("https://creativecommons.org/licenses/by-sa/4.0/".into()),
+            ),
+            files: vec![
+                ModelFile {
+                    role: FileRole::Detector,
+                    name: "text-detection.onnx".into(),
+                    remote_path: None,
+                    sha256: None,
+                    size_bytes: None,
+                    optional: false,
+                },
+                ModelFile {
+                    role: FileRole::Recognizer,
+                    name: "text-recognition.onnx".into(),
+                    remote_path: None,
+                    sha256: None,
+                    size_bytes: None,
+                    optional: false,
+                },
+            ],
+        }
+    }
 }
 
 fn parse_hf_uri(rest: &str) -> Result<ModelSource, Error> {
