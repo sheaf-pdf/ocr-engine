@@ -10,19 +10,21 @@ clippy:
     cargo clippy --all-targets -- -D warnings
     cargo clippy --features fetch --all-targets -- -D warnings
     cargo clippy --features ocrs --all-targets -- -D warnings
+    cargo clippy --features onnx --all-targets -- -D warnings
     cargo clippy --features vlm-http --all-targets -- -D warnings
-    cargo clippy --features fetch,ocrs,vlm-http --all-targets -- -D warnings
+    cargo clippy --features fetch,ocrs,onnx,vlm-http --all-targets -- -D warnings
 
 test:
     cargo test
     cargo test --features fetch
     cargo test --features ocrs
+    cargo test --features onnx
     cargo test --features vlm-http
-    cargo test --features fetch,ocrs,vlm-http
+    cargo test --features fetch,ocrs,onnx,vlm-http
 
 doc:
     RUSTDOCFLAGS="-D warnings" cargo doc --no-deps
-    RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --features fetch,ocrs,vlm-http
+    RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --features fetch,ocrs,onnx,vlm-http
 
 package:
     cargo publish --dry-run --allow-dirty

@@ -18,12 +18,12 @@ jobs:
           components: rustfmt, clippy
       - run: cargo fmt --all -- --check
       - run: cargo clippy --all-targets -- -D warnings
-      - run: cargo clippy --features fetch,ocrs,vlm-http --all-targets -- -D warnings
-      - run: cargo clippy --features oar --all-targets -- -D warnings
+      - run: cargo clippy --features fetch,ocrs,onnx,vlm-http --all-targets -- -D warnings
+      - run: cargo clippy --features oar,onnx --all-targets -- -D warnings
       - run: cargo test
-      - run: cargo test --features fetch,ocrs,vlm-http
-      - run: cargo test --features oar
-      - run: RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --features fetch,ocrs,vlm-http
+      - run: cargo test --features fetch,ocrs,onnx,vlm-http
+      - run: cargo test --features oar,onnx
+      - run: RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --features fetch,ocrs,onnx,vlm-http
 
   msrv:
     runs-on: ubuntu-latest
@@ -31,4 +31,4 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@1.92.0
       - run: cargo test
-      - run: cargo test --features fetch,vlm-http
+      - run: cargo test --features fetch,onnx,vlm-http

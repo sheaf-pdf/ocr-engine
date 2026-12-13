@@ -12,6 +12,8 @@ use crate::types::{InputKind, Page, PageImage};
 pub enum BackendKind {
     /// PaddleOCR models on ONNX Runtime via `oar-ocr` (`feature = "oar"`).
     Oar,
+    /// Declarative multi-stage ONNX pipeline directly on `ort` (`feature = "onnx"`).
+    Onnx,
     /// Pure-Rust neural OCR via `ocrs` / RTen (`feature = "ocrs"`).
     Ocrs,
     /// Tesseract 5 via `tesseract-rs` (`feature = "tesseract"`).
@@ -22,13 +24,20 @@ pub enum BackendKind {
 
 impl BackendKind {
     /// All backend variants recognized by this crate.
-    pub const ALL: &'static [Self] = &[Self::Oar, Self::Ocrs, Self::Tesseract, Self::VlmHttp];
+    pub const ALL: &'static [Self] = &[
+        Self::Oar,
+        Self::Onnx,
+        Self::Ocrs,
+        Self::Tesseract,
+        Self::VlmHttp,
+    ];
 
     /// Stable kebab-case identifier suitable for configuration files.
     #[must_use]
     pub const fn id(self) -> &'static str {
         match self {
             Self::Oar => "oar",
+            Self::Onnx => "onnx",
             Self::Ocrs => "ocrs",
             Self::Tesseract => "tesseract",
             Self::VlmHttp => "vlm-http",
@@ -40,6 +49,7 @@ impl BackendKind {
     pub const fn label(self) -> &'static str {
         match self {
             Self::Oar => "PaddleOCR (ONNX Runtime)",
+            Self::Onnx => "ONNX Pipeline (Direct ORT)",
             Self::Ocrs => "ocrs (Pure Rust / RTen)",
             Self::Tesseract => "Tesseract",
             Self::VlmHttp => "Vision Language Model (HTTP)",
@@ -51,6 +61,7 @@ impl BackendKind {
     pub const fn is_compiled(self) -> bool {
         match self {
             Self::Oar => cfg!(feature = "oar"),
+            Self::Onnx => cfg!(feature = "onnx"),
             Self::Ocrs => cfg!(feature = "ocrs"),
             Self::Tesseract => cfg!(feature = "tesseract"),
             Self::VlmHttp => cfg!(feature = "vlm-http"),

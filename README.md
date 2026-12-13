@@ -6,6 +6,7 @@ Pluggable OCR engine abstraction, declarative model manifests (`hf://`, `https:/
 - **Zero bundled weights** — models are declared via `ModelManifest` with explicit license metadata and optional SHA-256 pins, resolved locally through `ModelStore` or downloaded on demand behind `feature = "fetch"`.
 - **Feature-gated backends (`default = []`)** — compile only the engines you need:
   - `ocrs`: Pure-Rust neural OCR on RTen (`ocrs` + `rten`, no external shared library or C/C++ toolchain; loads `.onnx` and `.rten` models).
+  - `onnx`: Direct ONNX Runtime (`ort` `load-dynamic`) declarative multi-stage runner (DBNet detector, optional doc/line orientation & script router, CTC recognizers) configured via JSON pipeline specs.
   - `oar`: PaddleOCR (PP-OCRv5/v6), 4-way document orientation, and UVDoc page unwarping on dynamically loaded ONNX Runtime (`ort` `load-dynamic`).
   - `tesseract`: Tesseract 5 recognition and OSD (`tesseract-rs`).
   - `vlm-http`: OpenAI-compatible vision HTTP endpoints (Ollama, `llama.cpp`, vLLM, or cloud providers).

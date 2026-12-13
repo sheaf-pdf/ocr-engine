@@ -19,6 +19,10 @@ fetch = ["dep:ureq"]
 # PaddleOCR (PP-OCRv5/v6), document orientation, and UVDoc page unwarping on
 # ONNX Runtime via `oar-ocr` with dynamic runtime loading (`load-dynamic`).
 oar = ["dep:oar-ocr", "dep:ort"]
+# Direct ONNX Runtime (`ort` `load-dynamic`) declarative multi-stage OCR runner
+# (DBNet detector, optional doc/line orientation & script router, CTC
+# recognizers) configured via JSON pipeline specs.
+onnx = ["dep:ort"]
 # Pure-Rust neural OCR on RTen (`ocrs` + `rten`, no external shared library or
 # C/C++ toolchain required; supports `.onnx` and `.rten` models).
 ocrs = ["dep:ocrs", "dep:rten"]
@@ -49,7 +53,7 @@ ureq = { version = "3", optional = true }
 tempfile = "3"
 
 [package.metadata.docs.rs]
-features = ["fetch", "ocrs", "vlm-http"]
+features = ["fetch", "ocrs", "onnx", "vlm-http"]
 
 [lints.rust]
 unsafe_code = "forbid"

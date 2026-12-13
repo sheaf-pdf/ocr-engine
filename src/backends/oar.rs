@@ -6,7 +6,6 @@
 
 use std::fmt;
 use std::path::Path;
-use std::sync::Mutex;
 
 use image::RgbImage;
 use image::imageops::{rotate90, rotate180, rotate270};
@@ -24,30 +23,11 @@ use crate::types::{BBox, InputKind, Line, Orientation, Page, PageImage};
 /// environment once per process.
 ///
 /// The returned `ort` environment is retained for the lifetime of the process
-/// so subsequent session creation reuses it. Failed attempts are not cached so
-/// callers may retry with a corrected path.
+/// so subsequent session creation reuses it (and is shared with the direct
+/// `onnx` backend when both features are enabled). Failed attempts are not
+/// cached so callers may retry with a corrected path.
 pub fn init_runtime(library_path: &Path) -> Result<(), Error> {
-    static ENV: Mutex<Option<ort::environment::Environment>> = Mutex::new(None);
-    let mut guard = ENV.lock().unwrap_or_else(|e| e.into_inner());
-    if guard.is_some() {
-        return Ok(());
-    }
-    let builder = ort::init_from(library_path).map_err(|e| Error::Init {
-        backend: BackendKind::Oar.id(),
-        detail: format!("loading ONNX Runtime from {}: {e}", library_path.display()),
-    })?;
-    let env = builder
-        .with_name("ocr-engine")
-        .with_telemetry(false)
-        .build()
-        .map_err(|e| Error::Init {
-            backend: BackendKind::Oar.id(),
-            detail: format!(
-                "initializing ONNX Runtime environment from {}: {e}",
-                library_path.display()
-            ),
-        })?;
-    *guard = Some(env);
+    let _ = crate::backends::ort_runtime::init_environment(library_path, BackendKind::Oar.id())?;
     Ok(())
 }
 

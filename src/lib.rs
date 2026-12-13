@@ -19,6 +19,11 @@
 //! - **Feature-gated backends (`default = []`):**
 //!   - `ocrs`: Pure-Rust neural OCR on RTen (`ocrs` + `rten`, no external
 //!     shared library or C/C++ toolchain; loads `.onnx` and `.rten` models).
+//!   - `onnx`: Direct ONNX Runtime (`ort` `load-dynamic`, MSRV 1.92)
+//!     declarative multi-stage runner (DBNet detector, optional doc/line
+//!     orientation & script router, CTC recognizers) configured by JSON
+//!     `OnnxPipelineSpec` — runs PP-OCRv5/v6 and custom Hugging Face
+//!     multi-stage pipelines without wrapper crates.
 //!   - `oar`: PaddleOCR (PP-OCRv5/v6), 4-way document orientation, and UVDoc
 //!     page unwarping on dynamically loaded ONNX Runtime (`oar-ocr` + `ort`).
 //!   - `tesseract`: Tesseract 5 recognition and OSD (`tesseract-rs`).
