@@ -16,6 +16,11 @@
 //!   artifacts on demand with streaming SHA-256 verification, atomic writes,
 //!   byte limits, cooperative progress/cancellation (`in-progress`), and
 //!   permissive-by-default license gating.
+//! - **Optional image cleanup & deskew (`feature = "cleanup"`):** page quad
+//!   detection, perspective unwarping, edge clearing, shadow/lighting
+//!   flattening, orientation, fine deskew, Sauvola binarization, despeckling,
+//!   blank-page detection, and rigid inverse coordinate projection back to
+//!   source page coordinates.
 //! - **Feature-gated backends (`default = []`):**
 //!   - `ocrs`: Pure-Rust neural OCR on RTen (`ocrs` + `rten`, no external
 //!     shared library or C/C++ toolchain; loads `.onnx` and `.rten` models).
@@ -55,6 +60,8 @@
 struct ReadmeDoctests;
 
 pub mod backends;
+#[cfg(feature = "cleanup")]
+pub mod cleanup;
 pub mod engine;
 pub mod error;
 #[cfg(feature = "fetch")]

@@ -10,6 +10,7 @@ Pluggable OCR engine abstraction, declarative model manifests (`hf://`, `https:/
   - `oar`: PaddleOCR (PP-OCRv5/v6), 4-way document orientation, and UVDoc page unwarping on dynamically loaded ONNX Runtime (`ort` `load-dynamic`).
   - `tesseract`: Tesseract 5 recognition and OSD (`tesseract-rs`).
   - `vlm-http`: OpenAI-compatible vision HTTP endpoints (Ollama, `llama.cpp`, vLLM, or cloud providers).
+  - `cleanup`: Document image cleanup (page quad crop, perspective unwarp, edge clearing, shadow/lighting flattening, orientation, deskew, Sauvola binarization, despeckle), blank-page detection, and rigid inverse coordinate projection.
   - `fetch`: streaming downloads from Hugging Face Hub (`hf://`) and HTTPS URLs with SHA-256 verification, byte ceilings, cooperative cancellation (`in-progress`), and permissive-by-default license gating.
 
 ## Example

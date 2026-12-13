@@ -13,6 +13,10 @@ include = ["/src", "/README.md", "/CHANGELOG.md", "/LICENSE-APACHE", "/LICENSE-M
 
 [features]
 default = []
+# Document image cleanup (page finding, perspective unwarp, edge clearing,
+# shadow/lighting flattening, orientation, deskew, Sauvola binarization,
+# despeckle) and blank-page detection.
+cleanup = ["dep:imageproc"]
 # Declarative model downloading from Hugging Face Hub (`hf://`) and HTTPS URIs
 # with SHA-256 verification, atomic caching, and license gating.
 fetch = ["dep:ureq"]
@@ -35,6 +39,7 @@ vlm-http = ["dep:ureq", "dep:base64", "image/png"]
 [dependencies]
 base64 = { version = "0.22", optional = true }
 image = { version = "0.25", default-features = false }
+imageproc = { version = "0.27", optional = true, default-features = false, features = ["rayon"] }
 in-progress = "0.1"
 oar-ocr = { version = "0.11", optional = true, default-features = false, features = ["simd"] }
 ocrs = { version = "0.14", optional = true, default-features = false, features = ["onnx", "rten"] }
@@ -54,7 +59,7 @@ image = { version = "0.25", default-features = false, features = ["png"] }
 tempfile = "3"
 
 [package.metadata.docs.rs]
-features = ["fetch", "ocrs", "onnx", "vlm-http"]
+features = ["cleanup", "fetch", "ocrs", "onnx", "vlm-http"]
 
 [lints.rust]
 unsafe_code = "forbid"
@@ -65,3 +70,9 @@ missing_debug_implementations = "warn"
 print_stdout = "warn"
 print_stderr = "warn"
 dbg_macro = "warn"
+
+[profile.dev.package.image]
+opt-level = 2
+
+[profile.dev.package.imageproc]
+opt-level = 2

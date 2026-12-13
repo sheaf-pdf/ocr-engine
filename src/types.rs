@@ -321,7 +321,7 @@ impl PageImage {
 
 /// Integer Rec. 601 luminance (`(77*R + 150*G + 29*B) >> 8`).
 #[inline]
-fn rgb_to_luma(r: u8, g: u8, b: u8) -> u8 {
+pub(crate) fn rgb_to_luma(r: u8, g: u8, b: u8) -> u8 {
     (((77u32 * r as u32) + (150u32 * g as u32) + (29u32 * b as u32)) >> 8) as u8
 }
 
