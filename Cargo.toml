@@ -50,6 +50,7 @@ thiserror = "2"
 ureq = { version = "3", optional = true }
 
 [dev-dependencies]
+image = { version = "0.25", default-features = false, features = ["png"] }
 tempfile = "3"
 
 [package.metadata.docs.rs]

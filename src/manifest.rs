@@ -502,8 +502,10 @@ pub mod presets {
                 },
                 ModelFile {
                     role: FileRole::TextlineOrientation,
-                    name: "pp-lcnet_x0_25_textline_ori.onnx".into(),
-                    remote_path: Some("preprocessing/textline-orientation/cls.onnx".into()),
+                    name: "pp-lcnet_x1_0_textline_ori.onnx".into(),
+                    remote_path: Some(
+                        "preprocessing/textline-orientation/PP-LCNet_x1_0_textline_ori.onnx".into(),
+                    ),
                     sha256: None,
                     size_bytes: None,
                     optional: true,
@@ -511,7 +513,9 @@ pub mod presets {
                 ModelFile {
                     role: FileRole::DocOrientation,
                     name: "pp-lcnet_x1_0_doc_ori.onnx".into(),
-                    remote_path: Some("preprocessing/doc-orientation/cls.onnx".into()),
+                    remote_path: Some(
+                        "preprocessing/doc-orientation/PP-LCNet_x1_0_doc_ori.onnx".into(),
+                    ),
                     sha256: None,
                     size_bytes: None,
                     optional: true,
@@ -547,7 +551,7 @@ pub mod presets {
                 ModelFile {
                     role: FileRole::Recognizer,
                     name: "pp-ocrv5_mobile_rec.onnx".into(),
-                    remote_path: Some("languages/multilingual/rec.onnx".into()),
+                    remote_path: Some("languages/chinese/rec.onnx".into()),
                     sha256: None,
                     size_bytes: None,
                     optional: false,
@@ -555,15 +559,17 @@ pub mod presets {
                 ModelFile {
                     role: FileRole::Dictionary,
                     name: "ppocrv5_dict.txt".into(),
-                    remote_path: Some("languages/multilingual/dict.txt".into()),
+                    remote_path: Some("languages/chinese/dict.txt".into()),
                     sha256: None,
                     size_bytes: None,
                     optional: false,
                 },
                 ModelFile {
                     role: FileRole::TextlineOrientation,
-                    name: "pp-lcnet_x0_25_textline_ori.onnx".into(),
-                    remote_path: Some("preprocessing/textline-orientation/cls.onnx".into()),
+                    name: "pp-lcnet_x1_0_textline_ori.onnx".into(),
+                    remote_path: Some(
+                        "preprocessing/textline-orientation/PP-LCNet_x1_0_textline_ori.onnx".into(),
+                    ),
                     sha256: None,
                     size_bytes: None,
                     optional: true,
@@ -571,7 +577,9 @@ pub mod presets {
                 ModelFile {
                     role: FileRole::DocOrientation,
                     name: "pp-lcnet_x1_0_doc_ori.onnx".into(),
-                    remote_path: Some("preprocessing/doc-orientation/cls.onnx".into()),
+                    remote_path: Some(
+                        "preprocessing/doc-orientation/PP-LCNet_x1_0_doc_ori.onnx".into(),
+                    ),
                     sha256: None,
                     size_bytes: None,
                     optional: true,
@@ -598,7 +606,7 @@ pub mod presets {
             files: vec![ModelFile {
                 role: FileRole::DocOrientation,
                 name: "pp-lcnet_x1_0_doc_ori.onnx".into(),
-                remote_path: Some("cls.onnx".into()),
+                remote_path: Some("PP-LCNet_x1_0_doc_ori.onnx".into()),
                 sha256: None,
                 size_bytes: None,
                 optional: false,
@@ -618,13 +626,13 @@ pub mod presets {
             source: ModelSource::HuggingFace {
                 repo: "monkt/paddleocr-onnx".into(),
                 revision: "main".into(),
-                subdir: Some("preprocessing/unwarping".into()),
+                subdir: Some("preprocessing/doc-unwarping".into()),
             },
             license: LicenseInfo::permissive("Apache-2.0"),
             files: vec![ModelFile {
                 role: FileRole::Rectification,
                 name: "uvdoc.onnx".into(),
-                remote_path: Some("uvdoc.onnx".into()),
+                remote_path: Some("UVDoc.onnx".into()),
                 sha256: None,
                 size_bytes: None,
                 optional: false,

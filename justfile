@@ -29,4 +29,7 @@ doc:
 package:
     cargo publish --dry-run --allow-dirty
 
+test-live:
+    cargo test --release --features fetch,ocrs,onnx,oar --test live_models -- --ignored --nocapture
+
 ci: fmt clippy test doc

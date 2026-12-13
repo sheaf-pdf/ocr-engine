@@ -103,7 +103,9 @@ impl ModelStore {
     /// Locate Microsoft's ONNX Runtime shared library:
     /// 1. Explicit `override_path` if supplied
     /// 2. `$ORT_DYLIB_PATH`
-    /// 3. `<dir>/lib/<ORT_LIBRARY_NAME>` across the store root and search dirs
+    /// 3. `<dir>/lib/<ORT_LIBRARY_NAME>` (or versioned `libonnxruntime.so.*` on
+    ///    Linux) across the store root and search dirs
+    /// 4. Standard OS library directories as a fallback
     #[must_use]
     pub fn onnxruntime_path(&self, override_path: Option<&Path>) -> Option<PathBuf> {
         if let Some(p) = override_path {
@@ -117,9 +119,17 @@ impl ModelStore {
                 return Some(path);
             }
         }
-        self.all_dirs()
-            .map(|d| d.join("lib").join(ORT_LIBRARY_NAME))
-            .find(|p| p.is_file())
+        for dir in self.all_dirs() {
+            if let Some(found) = find_ort_in_dir(&dir.join("lib")) {
+                return Some(found);
+            }
+        }
+        for sys_dir in system_lib_dirs() {
+            if let Some(found) = find_ort_in_dir(Path::new(sys_dir)) {
+                return Some(found);
+            }
+        }
+        None
     }
 
     /// List sorted Tesseract language codes (`<lang>.traineddata`) found in
@@ -282,4 +292,53 @@ pub(crate) fn temp_path_beside(dest: &Path) -> PathBuf {
         .and_then(|n| n.to_str())
         .unwrap_or("artifact");
     dest.with_file_name(format!(".{name}.{}.{seq}.tmp", std::process::id()))
+}
+
+fn find_ort_in_dir(dir: &Path) -> Option<PathBuf> {
+    let exact = dir.join(ORT_LIBRARY_NAME);
+    if exact.is_file() {
+        return Some(exact);
+    }
+    #[cfg(target_os = "linux")]
+    {
+        let mut versioned: Vec<PathBuf> = fs::read_dir(dir)
+            .ok()?
+            .filter_map(Result::ok)
+            .filter_map(|e| {
+                let name = e.file_name().into_string().ok()?;
+                if name.starts_with("libonnxruntime.so.") && e.path().is_file() {
+                    Some(e.path())
+                } else {
+                    None
+                }
+            })
+            .collect();
+        versioned.sort();
+        // Prefer the highest versioned SONAME.
+        if let Some(best) = versioned.pop() {
+            return Some(best);
+        }
+    }
+    None
+}
+
+fn system_lib_dirs() -> &'static [&'static str] {
+    #[cfg(target_os = "linux")]
+    {
+        &[
+            "/usr/local/lib",
+            "/usr/lib/x86_64-linux-gnu",
+            "/usr/lib/aarch64-linux-gnu",
+            "/usr/lib64",
+            "/usr/lib",
+        ]
+    }
+    #[cfg(target_os = "macos")]
+    {
+        &["/opt/homebrew/lib", "/usr/local/lib"]
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+    {
+        &[]
+    }
 }

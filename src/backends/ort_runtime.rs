@@ -33,6 +33,9 @@ pub(crate) fn init_environment(
                 library_path.display()
             ),
         })?;
+    env.set_log_level(ort::logging::LogLevel::Error);
+    #[cfg(feature = "oar")]
+    let _ = oar_ocr::core::inference::set_ort_environment(env.clone());
     *guard = Some(env.clone());
     Ok(env)
 }
