@@ -194,6 +194,61 @@ fn page_constructors_and_bounded_debug() {
 }
 
 #[test]
+fn flat_words_are_grouped_into_lines_in_the_order_given() {
+    let text = |words: &[(&str, [f32; 4])]| {
+        let words = words
+            .iter()
+            .map(|&(text, bbox)| Word {
+                text: text.into(),
+                bbox: BBox::from_array(bbox),
+                confidence: 0.5,
+            })
+            .collect();
+        let page = Page::from_words(400, 400, 72, "test", words);
+        assert!(page.located);
+        page.text()
+    };
+
+    // Level words share a line, though they sit a little higher or lower.
+    let rows = [
+        ("First", [0.0, 10.0, 40.0, 30.0]),
+        ("line", [50.0, 13.0, 80.0, 33.0]),
+        ("Second", [0.0, 40.0, 50.0, 60.0]),
+        ("row", [60.0, 42.0, 90.0, 60.0]),
+    ];
+    assert_eq!(text(&rows), "First line\nSecond row");
+
+    // A second column, read after the first, stays after it.
+    let columns = [
+        ("alpha", [0.0, 10.0, 40.0, 30.0]),
+        ("beta", [0.0, 40.0, 40.0, 60.0]),
+        ("RIGHT", [200.0, 10.0, 240.0, 30.0]),
+        ("COL", [200.0, 40.0, 240.0, 60.0]),
+    ];
+    assert_eq!(text(&columns), "alpha\nbeta\nRIGHT\nCOL");
+
+    // One tall word doesn't split the line it stands in, and neither does a
+    // low comma after a high quote.
+    let uneven = [
+        ("a", [0.0, 20.0, 10.0, 30.0]),
+        ("TALL", [20.0, 0.0, 60.0, 34.0]),
+        ("'", [62.0, 10.0, 64.0, 14.0]),
+        (",", [66.0, 28.0, 68.0, 33.0]),
+        ("b", [70.0, 20.0, 80.0, 30.0]),
+    ];
+    assert_eq!(text(&uneven), "a TALL ' , b");
+
+    // Boxes that make no sense don't panic or swallow their neighbours.
+    let bad = [
+        ("a", [0.0, 10.0, 10.0, 20.0]),
+        ("nan", [f32::NAN; 4]),
+        ("b", [0.0, 40.0, 10.0, 50.0]),
+    ];
+    assert_eq!(text(&bad), "a\nnan\nb");
+    assert_eq!(text(&[]), "");
+}
+
+#[test]
 fn px_to_pt_maps_edges_and_normalizes() {
     // 612x792 pt rendered to 2550x3301 px (height rounded up by 1 px).
     let map = PxToPt::new(612.0, 792.0, 2550, 3301);

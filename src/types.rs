@@ -400,6 +400,34 @@ pub struct Line {
     pub words: Vec<Word>,
 }
 
+impl Line {
+    /// The line made of `words` in the order given, or `None` when there are
+    /// none.
+    pub(crate) fn from_words(words: Vec<Word>) -> Option<Self> {
+        let bbox = BBox::union_all(&words.iter().map(|w| w.bbox).collect::<Vec<_>>())?;
+        let confidence = words.iter().map(|w| w.confidence).sum::<f32>() / (words.len() as f32);
+        let text = words
+            .iter()
+            .map(|w| w.text.as_str())
+            .collect::<Vec<_>>()
+            .join(" ");
+        Some(Self {
+            text,
+            bbox,
+            confidence,
+            words,
+        })
+    }
+}
+
+/// Whether two boxes overlap vertically by at least half the smaller height.
+/// A box that is not finite is level with nothing.
+fn level(a: BBox, b: BBox) -> bool {
+    a.is_finite()
+        && b.is_finite()
+        && a.bottom.min(b.bottom) - a.top.max(b.top) >= 0.5 * a.height().min(b.height())
+}
+
 /// Semantic category of a layout [`Block`].
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[non_exhaustive]
@@ -491,6 +519,10 @@ pub struct Page {
     /// recognition upright. The boxes are not turned by it. `None` when the
     /// orientation was not looked for or not found.
     pub orientation: Option<Orientation>,
+    /// Whether the boxes say where the text is. `false` for engines that
+    /// return a transcript without positions, whose boxes are all the whole
+    /// page.
+    pub located: bool,
     /// Layout blocks in reading order.
     pub blocks: Vec<Block>,
     /// Structured tables, when reported by a layout-aware backend.
@@ -513,6 +545,7 @@ impl fmt::Debug for Page {
             .field("height", &self.height)
             .field("dpi", &self.dpi)
             .field("orientation", &self.orientation)
+            .field("located", &self.located)
             .field("blocks", &self.blocks.len())
             .field("lines", &lines)
             .field("words", &words)
@@ -524,7 +557,12 @@ impl fmt::Debug for Page {
 
 impl Page {
     /// Build a [`Page`] from a flat list of [`Word`]s (used by word-oriented
-    /// engines that do not report paragraph or layout blocks).
+    /// engines that do not report lines, paragraphs or layout blocks).
+    ///
+    /// Words stay in the order given. One starts a new line when it is not
+    /// level with the line so far: when their vertical overlap is under half
+    /// the smaller height. Text that runs sideways on the image has no level
+    /// words, so an engine that reads it should use [`Self::from_lines`].
     #[must_use]
     pub fn from_words(
         width: u32,
@@ -533,38 +571,21 @@ impl Page {
         engine: impl Into<String>,
         words: Vec<Word>,
     ) -> Self {
-        let blocks = if words.is_empty() {
-            Vec::new()
-        } else {
-            let bbox = BBox::union_all(&words.iter().map(|w| w.bbox).collect::<Vec<_>>())
-                .unwrap_or_else(|| BBox::new(0.0, 0.0, 0.0, 0.0));
-            let confidence = words.iter().map(|w| w.confidence).sum::<f32>() / (words.len() as f32);
-            let text = words
-                .iter()
-                .map(|w| w.text.as_str())
-                .collect::<Vec<_>>()
-                .join(" ");
-            vec![Block {
-                kind: BlockKind::Text,
-                bbox,
-                confidence,
-                lines: vec![Line {
-                    text,
-                    bbox,
-                    confidence,
-                    words,
-                }],
-            }]
-        };
-        Self {
-            width,
-            height,
-            dpi,
-            orientation: None,
-            blocks,
-            tables: Vec::new(),
-            engine: engine.into(),
+        let mut lines: Vec<(BBox, Vec<Word>)> = Vec::new();
+        for word in words {
+            match lines.last_mut() {
+                Some((bbox, line)) if level(*bbox, word.bbox) => {
+                    *bbox = bbox.union(word.bbox);
+                    line.push(word);
+                }
+                _ => lines.push((word.bbox, vec![word])),
+            }
         }
+        let lines = lines
+            .into_iter()
+            .filter_map(|(_, words)| Line::from_words(words))
+            .collect();
+        Self::from_lines(width, height, dpi, engine, lines)
     }
 
     /// Build a [`Page`] from a sequence of recognized [`Line`]s.
@@ -594,6 +615,7 @@ impl Page {
             height,
             dpi,
             orientation: None,
+            located: true,
             blocks,
             tables: Vec::new(),
             engine: engine.into(),

@@ -271,6 +271,7 @@ fn page_from_transcript(width: u32, height: u32, dpi: u32, engine: &str, transcr
         height,
         dpi,
         orientation: None,
+        located: false,
         blocks,
         tables: Vec::new(),
         engine: engine.to_string(),
@@ -296,5 +297,6 @@ mod tests {
         assert_eq!(page.lines().count(), 2);
         assert_eq!(page.words().count(), 4);
         assert_eq!(page.text(), "Hello world\nLine 2");
+        assert!(!page.located);
     }
 }

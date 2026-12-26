@@ -4,12 +4,12 @@ use std::fmt;
 use std::path::Path;
 
 use image::GrayImage;
-use tesseract_rs::{TessPageSegMode, TesseractAPI};
+use tesseract_rs::{TessPageIteratorLevel, TessPageSegMode, TesseractAPI};
 
 use crate::engine::{BackendKind, EngineInfo, OcrEngine};
 use crate::error::Error;
 use crate::store::ModelStore;
-use crate::types::{BBox, InputKind, Orientation, Page, PageImage, Word};
+use crate::types::{BBox, InputKind, Line, Orientation, Page, PageImage, Word};
 
 /// Options for initializing [`TesseractEngine`].
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -120,12 +120,24 @@ impl OcrEngine for TesseractEngine {
             .map_err(map_err)?;
         self.api.recognize().map_err(map_err)?;
 
-        let mut words = Vec::new();
+        // Tesseract's own lines, in its reading order. The iterator cannot say
+        // where a line begins, but the box of the line it is in changes there.
+        let mut lines: Vec<Vec<Word>> = Vec::new();
+        let mut line_box = None;
         if let Ok(it) = self.api.get_iterator() {
             loop {
+                let here = it
+                    .get_bounding_box(TessPageIteratorLevel::RIL_TEXTLINE)
+                    .ok();
+                if lines.is_empty() || here != line_box {
+                    lines.push(Vec::new());
+                    line_box = here;
+                }
                 if let Ok((text, l, t, r, b, conf)) = it.get_word_with_bounds() {
                     let text = text.trim();
-                    if !text.is_empty() {
+                    if !text.is_empty()
+                        && let Some(words) = lines.last_mut()
+                    {
                         words.push(Word {
                             text: text.to_string(),
                             bbox: BBox::new(l as f32, t as f32, r as f32, b as f32),
@@ -139,7 +151,8 @@ impl OcrEngine for TesseractEngine {
             }
         }
         let _ = self.api.clear();
-        Ok(Page::from_words(w, h, dpi, &self.info.name, words))
+        let lines = lines.into_iter().filter_map(Line::from_words).collect();
+        Ok(Page::from_lines(w, h, dpi, &self.info.name, lines))
     }
 
     fn describe(&self) -> EngineInfo {
@@ -185,4 +198,48 @@ pub fn osd_orientation(
         let k = (deg.rem_euclid(360) / 90) as u8;
         (Orientation::from_quarter_turns((4 - k) % 4), conf)
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use image::imageops::replace;
+    use image::{GrayImage, Luma};
+
+    use super::*;
+
+    /// Run with `TESSDATA_PREFIX=<dir> cargo test --features tesseract -- --ignored`.
+    #[test]
+    #[ignore = "needs eng.traineddata in $TESSDATA_PREFIX"]
+    fn live_lines_are_tesseracts_own_and_columns_stay_apart() {
+        let dir = std::env::var_os("TESSDATA_PREFIX").expect("TESSDATA_PREFIX");
+        let mut engine =
+            TesseractEngine::from_dir(Path::new(&dir), &TesseractOptions::default()).unwrap();
+        let sample = image::load_from_memory(include_bytes!("../../tests/fixtures/sample_en.png"))
+            .unwrap()
+            .into_luma8();
+        let (w, h) = sample.dimensions();
+
+        let one = engine
+            .recognize(PageImage::Gray(sample.clone()), 300)
+            .unwrap();
+        assert_eq!(one.lines().count(), 3, "{}", one.text());
+        assert!(one.located);
+
+        // Two columns of it, long enough for Tesseract to see them as columns.
+        let mut page = GrayImage::from_pixel(w * 2 + 200, h * 5, Luma([255]));
+        for row in 0..5 {
+            replace(&mut page, &sample, 0, i64::from(h) * row);
+            replace(&mut page, &sample, i64::from(w) + 200, i64::from(h) * row);
+        }
+        let two = engine.recognize(PageImage::Gray(page), 300).unwrap();
+        assert_eq!(two.text(), [one.text().as_str(); 10].join("\n"));
+        let middle = w as f32 + 100.0;
+        for line in two.lines() {
+            assert!(
+                line.bbox.right < middle || line.bbox.left > middle,
+                "`{}` spans both columns",
+                line.text
+            );
+        }
+    }
 }
