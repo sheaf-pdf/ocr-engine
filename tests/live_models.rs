@@ -9,7 +9,10 @@
 //! cargo test --release --features fetch,ocrs,onnx,oar --test live_models -- --ignored --nocapture
 //! ```
 
-#![cfg(feature = "fetch")]
+#![cfg(all(
+    feature = "fetch",
+    any(feature = "ocrs", feature = "onnx", feature = "oar")
+))]
 
 use std::path::PathBuf;
 
