@@ -3,6 +3,8 @@
 
 use serde::{Deserialize, Serialize};
 
+#[cfg(any(feature = "cleanup", feature = "onnx", test))]
+use crate::types::Orientation;
 use crate::types::{BBox, Word};
 
 /// A rectangle in page-space points (top-left origin: `x`, `y`, `width`,
@@ -65,6 +67,22 @@ impl PxToPt {
             width: norm.width() * self.sx,
             height: norm.height() * self.sy,
         }
+    }
+}
+
+/// Map a point of an image that was turned clockwise by `turn` back into the
+/// image as it was before, whose size is `(width, height)`.
+#[cfg(any(feature = "cleanup", feature = "onnx", test))]
+pub(crate) fn unturn_point(
+    (x, y): (f32, f32),
+    turn: Orientation,
+    (width, height): (f32, f32),
+) -> (f32, f32) {
+    match turn {
+        Orientation::Deg0 => (x, y),
+        Orientation::Deg90 => (y, height - x),
+        Orientation::Deg180 => (width - x, height - y),
+        Orientation::Deg270 => (width - y, x),
     }
 }
 

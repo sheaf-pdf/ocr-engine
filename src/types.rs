@@ -362,6 +362,12 @@ impl Orientation {
         }
     }
 
+    /// The single turn equal to `self` followed by `next`.
+    #[must_use]
+    pub const fn then(self, next: Self) -> Self {
+        Self::from_quarter_turns(self.quarter_turns_cw() + next.quarter_turns_cw())
+    }
+
     /// Degrees clockwise (`0`, `90`, `180`, or `270`).
     #[must_use]
     pub const fn degrees(self) -> u16 {
@@ -392,6 +398,34 @@ pub struct Line {
     pub confidence: f32,
     /// Words belonging to this line, in reading order.
     pub words: Vec<Word>,
+}
+
+impl Line {
+    /// The line made of `words` in the order given, or `None` when there are
+    /// none.
+    pub(crate) fn from_words(words: Vec<Word>) -> Option<Self> {
+        let bbox = BBox::union_all(&words.iter().map(|w| w.bbox).collect::<Vec<_>>())?;
+        let confidence = words.iter().map(|w| w.confidence).sum::<f32>() / (words.len() as f32);
+        let text = words
+            .iter()
+            .map(|w| w.text.as_str())
+            .collect::<Vec<_>>()
+            .join(" ");
+        Some(Self {
+            text,
+            bbox,
+            confidence,
+            words,
+        })
+    }
+}
+
+/// Whether two boxes overlap vertically by at least half the smaller height.
+/// A box that is not finite is level with nothing.
+fn level(a: BBox, b: BBox) -> bool {
+    a.is_finite()
+        && b.is_finite()
+        && a.bottom.min(b.bottom) - a.top.max(b.top) >= 0.5 * a.height().min(b.height())
 }
 
 /// Semantic category of a layout [`Block`].
@@ -466,6 +500,11 @@ pub struct Table {
 
 /// Full recognition output for one page image.
 ///
+/// [`width`](Self::width), [`height`](Self::height) and every box are in the
+/// frame of the image given to [`crate::OcrEngine::recognize`], even when the
+/// engine turned it to read it. [`orientation`](Self::orientation) says which
+/// way the text runs in that frame.
+///
 /// `Debug` prints dimensions, orientation, engine label, and element counts
 /// rather than dumping full document text.
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
@@ -476,8 +515,14 @@ pub struct Page {
     pub height: u32,
     /// Resolution in dots per inch passed to recognition.
     pub dpi: u32,
-    /// Detected page orientation, when reported by the backend.
+    /// Clockwise turn that would make the text of the image given to
+    /// recognition upright. The boxes are not turned by it. `None` when the
+    /// orientation was not looked for or not found.
     pub orientation: Option<Orientation>,
+    /// Whether the boxes say where the text is. `false` for engines that
+    /// return a transcript without positions, whose boxes are all the whole
+    /// page.
+    pub located: bool,
     /// Layout blocks in reading order.
     pub blocks: Vec<Block>,
     /// Structured tables, when reported by a layout-aware backend.
@@ -500,6 +545,7 @@ impl fmt::Debug for Page {
             .field("height", &self.height)
             .field("dpi", &self.dpi)
             .field("orientation", &self.orientation)
+            .field("located", &self.located)
             .field("blocks", &self.blocks.len())
             .field("lines", &lines)
             .field("words", &words)
@@ -511,7 +557,12 @@ impl fmt::Debug for Page {
 
 impl Page {
     /// Build a [`Page`] from a flat list of [`Word`]s (used by word-oriented
-    /// engines that do not report paragraph or layout blocks).
+    /// engines that do not report lines, paragraphs or layout blocks).
+    ///
+    /// Words stay in the order given. One starts a new line when it is not
+    /// level with the line so far: when their vertical overlap is under half
+    /// the smaller height. Text that runs sideways on the image has no level
+    /// words, so an engine that reads it should use [`Self::from_lines`].
     #[must_use]
     pub fn from_words(
         width: u32,
@@ -520,38 +571,21 @@ impl Page {
         engine: impl Into<String>,
         words: Vec<Word>,
     ) -> Self {
-        let blocks = if words.is_empty() {
-            Vec::new()
-        } else {
-            let bbox = BBox::union_all(&words.iter().map(|w| w.bbox).collect::<Vec<_>>())
-                .unwrap_or_else(|| BBox::new(0.0, 0.0, 0.0, 0.0));
-            let confidence = words.iter().map(|w| w.confidence).sum::<f32>() / (words.len() as f32);
-            let text = words
-                .iter()
-                .map(|w| w.text.as_str())
-                .collect::<Vec<_>>()
-                .join(" ");
-            vec![Block {
-                kind: BlockKind::Text,
-                bbox,
-                confidence,
-                lines: vec![Line {
-                    text,
-                    bbox,
-                    confidence,
-                    words,
-                }],
-            }]
-        };
-        Self {
-            width,
-            height,
-            dpi,
-            orientation: None,
-            blocks,
-            tables: Vec::new(),
-            engine: engine.into(),
+        let mut lines: Vec<(BBox, Vec<Word>)> = Vec::new();
+        for word in words {
+            match lines.last_mut() {
+                Some((bbox, line)) if level(*bbox, word.bbox) => {
+                    *bbox = bbox.union(word.bbox);
+                    line.push(word);
+                }
+                _ => lines.push((word.bbox, vec![word])),
+            }
         }
+        let lines = lines
+            .into_iter()
+            .filter_map(|(_, words)| Line::from_words(words))
+            .collect();
+        Self::from_lines(width, height, dpi, engine, lines)
     }
 
     /// Build a [`Page`] from a sequence of recognized [`Line`]s.
@@ -581,10 +615,49 @@ impl Page {
             height,
             dpi,
             orientation: None,
+            located: true,
             blocks,
             tables: Vec::new(),
             engine: engine.into(),
         }
+    }
+
+    /// Replace every box (blocks, lines, words, tables and table cells) with
+    /// `f` of it.
+    #[cfg(any(feature = "cleanup", feature = "onnx", test))]
+    pub(crate) fn map_boxes(&mut self, f: impl Fn(BBox) -> BBox) {
+        for block in &mut self.blocks {
+            block.bbox = f(block.bbox);
+            for line in &mut block.lines {
+                line.bbox = f(line.bbox);
+                for word in &mut line.words {
+                    word.bbox = f(word.bbox);
+                }
+            }
+        }
+        for table in &mut self.tables {
+            table.bbox = f(table.bbox);
+            for cell in &mut table.cells {
+                cell.bbox = f(cell.bbox);
+            }
+        }
+    }
+
+    /// Turn a page recognized on an image that had been turned clockwise by
+    /// `turn` back into the frame of the image before that, and record `turn`
+    /// as its [`orientation`](Self::orientation).
+    #[cfg(any(feature = "onnx", test))]
+    pub(crate) fn turn_back(&mut self, turn: Orientation) {
+        if turn.quarter_turns_cw() % 2 == 1 {
+            std::mem::swap(&mut self.width, &mut self.height);
+        }
+        let size = (self.width as f32, self.height as f32);
+        self.map_boxes(|b| {
+            let (x0, y0) = crate::geom::unturn_point((b.left, b.top), turn, size);
+            let (x1, y1) = crate::geom::unturn_point((b.right, b.bottom), turn, size);
+            BBox::new(x0, y0, x1, y1)
+        });
+        self.orientation = Some(turn);
     }
 
     /// Iterate over all recognized lines across all blocks in reading order.

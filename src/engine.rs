@@ -91,6 +91,10 @@ pub trait OcrEngine: Send {
     fn input(&self) -> InputKind;
 
     /// Recognize text and layout from `image` rendered at `dpi`.
+    ///
+    /// The size and every box of the returned [`Page`] are in the frame of
+    /// `image` as given. An engine that turns the image to read it turns its
+    /// boxes back, and reports the turn as [`Page::orientation`].
     fn recognize(&mut self, image: PageImage, dpi: u32) -> Result<Page, Error>;
 
     /// Describe the active engine and loaded model.

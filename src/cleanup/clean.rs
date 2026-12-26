@@ -29,6 +29,7 @@ use in_progress::{Progress, Unit};
 use serde::{Deserialize, Serialize};
 
 use crate::error::Error;
+use crate::geom::unturn_point;
 use crate::types::{BBox, InputKind, Orientation, Page, PageImage, rgb_to_luma};
 
 /// Long-side length used during page/orientation/skew analysis.
@@ -256,12 +257,7 @@ impl Cleaned {
         // 3. Undo clockwise quarter turns back into `(source_width, source_height)`.
         let sw = self.source_width as f32;
         let sh = self.source_height as f32;
-        let (sx, sy) = match self.orientation {
-            Orientation::Deg0 => (px, py),
-            Orientation::Deg90 => (py, sh - px),
-            Orientation::Deg180 => (sw - px, sh - py),
-            Orientation::Deg270 => (sw - py, px),
-        };
+        let (sx, sy) = unturn_point((px, py), self.orientation, (sw, sh));
         Some((sx.clamp(0.0, sw), sy.clamp(0.0, sh)))
     }
 
@@ -290,7 +286,8 @@ impl Cleaned {
 
     /// Project every bounding box in `page` (blocks, lines, words, tables, and
     /// table cells) from [`Self::image`] coordinates back to source image
-    /// coordinates.
+    /// coordinates. [`Page::orientation`] becomes the turn made here followed
+    /// by the one the backend found, if any.
     ///
     /// Returns `false` and leaves `page` untouched when [`Self::is_rigid`] is
     /// `false`.
@@ -298,36 +295,14 @@ impl Cleaned {
         if !self.is_rigid() {
             return false;
         }
-        for block in &mut page.blocks {
-            if let Some(b) = self.project_bbox_to_source(block.bbox) {
-                block.bbox = b;
-            }
-            for line in &mut block.lines {
-                if let Some(b) = self.project_bbox_to_source(line.bbox) {
-                    line.bbox = b;
-                }
-                for word in &mut line.words {
-                    if let Some(b) = self.project_bbox_to_source(word.bbox) {
-                        word.bbox = b;
-                    }
-                }
-            }
-        }
-        for table in &mut page.tables {
-            if let Some(b) = self.project_bbox_to_source(table.bbox) {
-                table.bbox = b;
-            }
-            for cell in &mut table.cells {
-                if let Some(b) = self.project_bbox_to_source(cell.bbox) {
-                    cell.bbox = b;
-                }
-            }
-        }
+        page.map_boxes(|b| self.project_bbox_to_source(b).unwrap_or(b));
         page.width = self.source_width;
         page.height = self.source_height;
-        if page.orientation.is_none() {
-            page.orientation = Some(self.orientation);
-        }
+        // The backend's turn is of the cleaned image, which comes after ours.
+        page.orientation = Some(
+            self.orientation
+                .then(page.orientation.unwrap_or(Orientation::Deg0)),
+        );
         true
     }
 }
@@ -1448,6 +1423,19 @@ mod tests {
             let w = page.words().next().unwrap();
             assert!(w.bbox.left < sx && w.bbox.right > sx);
             assert!(w.bbox.top < sy && w.bbox.bottom > sy);
+
+            // What the backend found on the cleaned image adds to our turn.
+            for found in 0..4 {
+                let mut page = Page::from_words(tw / 2, th / 2, 300, "test", Vec::new());
+                page.orientation = Some(Orientation::from_quarter_turns(found));
+                assert!(cleaned.project_page_to_source(&mut page));
+                assert_eq!(
+                    page.orientation,
+                    Some(Orientation::from_quarter_turns(
+                        ori.quarter_turns_cw() + found
+                    ))
+                );
+            }
         }
     }
 }

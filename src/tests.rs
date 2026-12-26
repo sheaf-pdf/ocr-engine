@@ -33,6 +33,47 @@ fn orientation_roundtrip() {
     }
 }
 
+/// Boxes found on a turned image come back to where the pixels were, judged by
+/// `image`'s own rotations.
+#[test]
+fn page_turns_back_into_the_frame_of_the_source_image() {
+    use image::imageops::{rotate90, rotate180, rotate270};
+    use image::{GrayImage, Luma};
+
+    let source = GrayImage::from_fn(9, 5, |x, y| {
+        Luma([u8::from((2..5).contains(&x) && y == 1) * 255])
+    });
+    let ink = |img: &GrayImage| {
+        let boxes: Vec<BBox> = img
+            .enumerate_pixels()
+            .filter(|(_, _, p)| p.0[0] != 0)
+            .map(|(x, y, _)| BBox::new(x as f32, y as f32, x as f32 + 1.0, y as f32 + 1.0))
+            .collect();
+        BBox::union_all(&boxes).unwrap()
+    };
+    let turned = [
+        source.clone(),
+        rotate90(&source),
+        rotate180(&source),
+        rotate270(&source),
+    ];
+    for (turns, img) in (0u8..).zip(&turned) {
+        let turn = Orientation::from_quarter_turns(turns);
+        let word = Word {
+            text: "ink".into(),
+            bbox: ink(img),
+            confidence: 1.0,
+        };
+        let mut page = Page::from_words(img.width(), img.height(), 72, "test", vec![word]);
+        page.turn_back(turn);
+        assert_eq!((page.width, page.height), (9, 5), "{turn:?}");
+        assert_eq!(page.orientation, Some(turn));
+        assert_eq!(page.words().next().unwrap().bbox, ink(&source), "{turn:?}");
+        assert_eq!(page.blocks[0].bbox, ink(&source), "{turn:?}");
+        assert_eq!(page.blocks[0].lines[0].bbox, ink(&source), "{turn:?}");
+    }
+}
+
 #[test]
 fn page_image_conversions_and_bounded_debug() {
     // BGRA pixel: B=10, G=20, R=30, A=255.
@@ -150,6 +191,61 @@ fn page_constructors_and_bounded_debug() {
         .kind,
         BlockKind::Heading
     );
+}
+
+#[test]
+fn flat_words_are_grouped_into_lines_in_the_order_given() {
+    let text = |words: &[(&str, [f32; 4])]| {
+        let words = words
+            .iter()
+            .map(|&(text, bbox)| Word {
+                text: text.into(),
+                bbox: BBox::from_array(bbox),
+                confidence: 0.5,
+            })
+            .collect();
+        let page = Page::from_words(400, 400, 72, "test", words);
+        assert!(page.located);
+        page.text()
+    };
+
+    // Level words share a line, though they sit a little higher or lower.
+    let rows = [
+        ("First", [0.0, 10.0, 40.0, 30.0]),
+        ("line", [50.0, 13.0, 80.0, 33.0]),
+        ("Second", [0.0, 40.0, 50.0, 60.0]),
+        ("row", [60.0, 42.0, 90.0, 60.0]),
+    ];
+    assert_eq!(text(&rows), "First line\nSecond row");
+
+    // A second column, read after the first, stays after it.
+    let columns = [
+        ("alpha", [0.0, 10.0, 40.0, 30.0]),
+        ("beta", [0.0, 40.0, 40.0, 60.0]),
+        ("RIGHT", [200.0, 10.0, 240.0, 30.0]),
+        ("COL", [200.0, 40.0, 240.0, 60.0]),
+    ];
+    assert_eq!(text(&columns), "alpha\nbeta\nRIGHT\nCOL");
+
+    // One tall word doesn't split the line it stands in, and neither does a
+    // low comma after a high quote.
+    let uneven = [
+        ("a", [0.0, 20.0, 10.0, 30.0]),
+        ("TALL", [20.0, 0.0, 60.0, 34.0]),
+        ("'", [62.0, 10.0, 64.0, 14.0]),
+        (",", [66.0, 28.0, 68.0, 33.0]),
+        ("b", [70.0, 20.0, 80.0, 30.0]),
+    ];
+    assert_eq!(text(&uneven), "a TALL ' , b");
+
+    // Boxes that make no sense don't panic or swallow their neighbours.
+    let bad = [
+        ("a", [0.0, 10.0, 10.0, 20.0]),
+        ("nan", [f32::NAN; 4]),
+        ("b", [0.0, 40.0, 10.0, 50.0]),
+    ];
+    assert_eq!(text(&bad), "a\nnan\nb");
+    assert_eq!(text(&[]), "");
 }
 
 #[test]
