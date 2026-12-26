@@ -127,6 +127,13 @@ fn aabb(bbox: &oar_ocr::processors::BoundingBox) -> BBox {
     BBox::new(l, t, r, b)
 }
 
+/// The turn that corrects a page found turned clockwise by `angle` degrees.
+fn turn_for_angle(angle: f32) -> Option<Orientation> {
+    let quarters = angle / 90.0;
+    (quarters.is_finite() && quarters.fract() == 0.0)
+        .then(|| Orientation::from_quarter_turns((-quarters).rem_euclid(4.0) as u8))
+}
+
 impl OcrEngine for OarEngine {
     fn input(&self) -> InputKind {
         InputKind::Rgb
@@ -170,7 +177,13 @@ impl OcrEngine for OarEngine {
             }
         }
 
-        Ok(Page::from_lines(width, height, dpi, &self.info.name, lines))
+        // `oar-ocr` has already turned its boxes back to the image we gave it.
+        let mut page = Page::from_lines(width, height, dpi, &self.info.name, lines);
+        page.orientation = results
+            .first()
+            .and_then(|r| r.orientation_angle)
+            .and_then(turn_for_angle);
+        Ok(page)
     }
 
     fn describe(&self) -> EngineInfo {
@@ -280,5 +293,24 @@ impl DocRectifier {
                 detail: e.to_string(),
             })?;
         Ok((!out.images.is_empty()).then(|| out.images.swap_remove(0)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn angle_is_corrected_by_the_opposite_turn() {
+        for (angle, turn) in [
+            (0.0, Orientation::Deg0),
+            (90.0, Orientation::Deg270),
+            (180.0, Orientation::Deg180),
+            (270.0, Orientation::Deg90),
+        ] {
+            assert_eq!(turn_for_angle(angle), Some(turn), "{angle}");
+        }
+        assert_eq!(turn_for_angle(45.0), None);
+        assert_eq!(turn_for_angle(f32::NAN), None);
     }
 }

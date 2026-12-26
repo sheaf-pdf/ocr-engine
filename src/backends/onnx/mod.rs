@@ -458,7 +458,10 @@ impl OcrEngine for OnnxEngine {
         }
 
         let mut page = Page::from_lines(width, height, dpi, &self.info.name, lines);
-        page.orientation = detected_orientation;
+        // The boxes are of the image as turned in stage 0.
+        if let Some(turn) = detected_orientation {
+            page.turn_back(turn);
+        }
         Ok(page)
     }
 

@@ -113,6 +113,42 @@ fn assert_sample_recognized(page: &Page, label: &str) {
     );
 }
 
+/// A page recognized on the sample turned 90° clockwise has the words of the
+/// `upright` run, each boxed where it lies on the turned image.
+#[cfg(any(feature = "onnx", feature = "oar"))]
+fn assert_same_words_on_page_turned_90_cw(turned: &Page, upright: &Page, label: &str) {
+    use ocr_engine::{BBox, Orientation};
+
+    assert_eq!(
+        turned.orientation,
+        Some(Orientation::Deg270),
+        "[{label}] orientation"
+    );
+    assert_eq!(
+        (turned.width, turned.height),
+        (upright.height, upright.width),
+        "[{label}] size"
+    );
+    assert_eq!(turned.text(), upright.text(), "[{label}] text");
+    let h = upright.height as f32;
+    assert_eq!(turned.words().count(), upright.words().count());
+    for (t, u) in turned.words().zip(upright.words()) {
+        assert_eq!(t.text, u.text, "[{label}]");
+        let b = u.bbox;
+        let want = BBox::new(h - b.bottom, b.left, h - b.top, b.right).to_array();
+        assert!(
+            t.bbox
+                .to_array()
+                .iter()
+                .zip(want)
+                .all(|(got, want)| (got - want).abs() <= 1.0),
+            "[{label}] `{}` at {:?}, expected {want:?}",
+            t.text,
+            t.bbox
+        );
+    }
+}
+
 #[cfg(feature = "ocrs")]
 #[test]
 #[ignore = "downloads real ocrs ONNX models (~12 MB) into the local cache"]
@@ -179,14 +215,13 @@ fn live_onnx_ppocr_v5_fetches_and_recognizes_upright_and_rotated() {
     assert_eq!(upright.orientation, Some(Orientation::Deg0));
     assert_sample_recognized(&upright, "onnx-ppocr-v5-upright");
 
-    // Rotate 90° CW -> doc_orientation should detect 270° CW correction and
-    // restore upright text recognition.
+    // Rotate 90° CW -> doc_orientation should detect 270° CW correction, read
+    // the text upright, and box it where it lies on the rotated image.
     let rotated = rotate90(&sample_rgb());
     let restored = engine
         .recognize(PageImage::Rgb(rotated), 300)
         .expect("onnx recognize rotated");
-    assert_eq!(restored.orientation, Some(Orientation::Deg270));
-    assert_sample_recognized(&restored, "onnx-ppocr-v5-rot90");
+    assert_same_words_on_page_turned_90_cw(&restored, &upright, "onnx-ppocr-v5-rot90");
 }
 
 #[cfg(feature = "oar")]
@@ -215,7 +250,12 @@ fn live_oar_ppocr_v5_and_doc_orientation() {
     let page = engine
         .recognize(PageImage::Rgb(sample_rgb()), 300)
         .expect("oar recognize");
+    assert_eq!(page.orientation, Some(Orientation::Deg0));
     assert_sample_recognized(&page, "oar-ppocr-v5");
+    let turned = engine
+        .recognize(PageImage::Rgb(rotate90(&sample_rgb())), 300)
+        .expect("oar recognize rotated");
+    assert_same_words_on_page_turned_90_cw(&turned, &page, "oar-ppocr-v5-rot90");
 
     let ori_path = resolved
         .required_file(&FileRole::DocOrientation)

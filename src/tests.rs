@@ -33,6 +33,47 @@ fn orientation_roundtrip() {
     }
 }
 
+/// Boxes found on a turned image come back to where the pixels were, judged by
+/// `image`'s own rotations.
+#[test]
+fn page_turns_back_into_the_frame_of_the_source_image() {
+    use image::imageops::{rotate90, rotate180, rotate270};
+    use image::{GrayImage, Luma};
+
+    let source = GrayImage::from_fn(9, 5, |x, y| {
+        Luma([u8::from((2..5).contains(&x) && y == 1) * 255])
+    });
+    let ink = |img: &GrayImage| {
+        let boxes: Vec<BBox> = img
+            .enumerate_pixels()
+            .filter(|(_, _, p)| p.0[0] != 0)
+            .map(|(x, y, _)| BBox::new(x as f32, y as f32, x as f32 + 1.0, y as f32 + 1.0))
+            .collect();
+        BBox::union_all(&boxes).unwrap()
+    };
+    let turned = [
+        source.clone(),
+        rotate90(&source),
+        rotate180(&source),
+        rotate270(&source),
+    ];
+    for (turns, img) in (0u8..).zip(&turned) {
+        let turn = Orientation::from_quarter_turns(turns);
+        let word = Word {
+            text: "ink".into(),
+            bbox: ink(img),
+            confidence: 1.0,
+        };
+        let mut page = Page::from_words(img.width(), img.height(), 72, "test", vec![word]);
+        page.turn_back(turn);
+        assert_eq!((page.width, page.height), (9, 5), "{turn:?}");
+        assert_eq!(page.orientation, Some(turn));
+        assert_eq!(page.words().next().unwrap().bbox, ink(&source), "{turn:?}");
+        assert_eq!(page.blocks[0].bbox, ink(&source), "{turn:?}");
+        assert_eq!(page.blocks[0].lines[0].bbox, ink(&source), "{turn:?}");
+    }
+}
+
 #[test]
 fn page_image_conversions_and_bounded_debug() {
     // BGRA pixel: B=10, G=20, R=30, A=255.
